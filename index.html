@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>在宅医療管理 - 城西調剤薬局</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #f0f4f8; color: #1a202c; }
+
+  /* ヘッダー */
+  .header { background: #2b6cb0; color: white; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .header-back { background: none; border: none; color: white; font-size: 24px; cursor: pointer; padding: 4px 8px; }
+  .header-btn { background: white; color: #2b6cb0; border: none; border-radius: 8px; padding: 6px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+
+  /* 画面管理 */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: block; }
+
+  /* ホーム画面 */
+  .search-bar { padding: 12px 16px; background: white; border-bottom: 1px solid #e2e8f0; }
+  .search-bar input { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e0; border-radius: 10px; font-size: 15px; outline: none; background: #f7fafc; }
+  .search-bar input:focus { border-color: #2b6cb0; background: white; }
+
+  .filter-tabs { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; background: white; border-bottom: 1px solid #e2e8f0; }
+  .filter-tab { flex-shrink: 0; padding: 6px 14px; border-radius: 20px; border: 1.5px solid #cbd5e0; background: white; font-size: 13px; cursor: pointer; font-weight: 600; color: #4a5568; }
+  .filter-tab.active { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+
+  .patient-list { padding: 12px 16px; }
+  .patient-card { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); cursor: pointer; display: flex; align-items: center; gap: 12px; transition: transform 0.1s; }
+  .patient-card:active { transform: scale(0.98); }
+  .patient-avatar { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .patient-info { flex: 1; min-width: 0; }
+  .patient-name { font-size: 16px; font-weight: 700; }
+  .patient-sub { font-size: 12px; color: #718096; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .status-対応中 { background: #c6f6d5; color: #22543d; }
+  .status-入院中 { background: #fefcbf; color: #744210; }
+  .status-対応終了 { background: #e2e8f0; color: #4a5568; }
+  .status-死去 { background: #e2e8f0; color: #2d3748; }
+
+  .parking-photo { width: 100%; border-radius: 10px; margin-top: 8px; max-height: 200px; object-fit: cover; }
+  .photo-upload-btn { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 2px dashed #cbd5e0; border-radius: 10px; background: #f7fafc; cursor: pointer; font-size: 14px; color: #4a5568; width: 100%; margin-top: 6px; }
+  .photo-upload-btn:hover { border-color: #2b6cb0; color: #2b6cb0; }
+
+  .add-btn { position: fixed; bottom: 24px; right: 20px; width: 58px; height: 58px; border-radius: 50%; background: #2b6cb0; color: white; font-size: 32px; border: none; cursor: pointer; box-shadow: 0 4px 16px rgba(43,108,176,0.5); display: flex; align-items: center; justify-content: center; z-index: 50; }
+
+  /* 患者詳細画面 */
+  .tab-nav { display: flex; background: white; border-bottom: 2px solid #e2e8f0; }
+  .tab-btn { flex: 1; padding: 12px 4px; border: none; background: none; font-size: 13px; font-weight: 600; color: #718096; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .tab-btn.active { color: #2b6cb0; border-bottom-color: #2b6cb0; }
+
+  .tab-content { display: none; padding: 16px; }
+  .tab-content.active { display: block; }
+
+  .section { background: white; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .section-title { font-size: 13px; font-weight: 700; color: #718096; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .info-row { display: flex; padding: 8px 0; border-bottom: 1px solid #f7fafc; align-items: flex-start; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { font-size: 13px; color: #718096; width: 110px; flex-shrink: 0; padding-top: 1px; }
+  .info-value { font-size: 14px; font-weight: 600; flex: 1; }
+
+  .contact-card { background: #f7fafc; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .contact-name { font-size: 15px; font-weight: 700; }
+  .contact-role { font-size: 12px; color: #718096; margin-bottom: 8px; }
+  .call-btn { display: inline-flex; align-items: center; gap: 6px; background: #48bb78; color: white; border: none; border-radius: 8px; padding: 8px 16px; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; }
+
+  /* チェックリスト */
+  .checklist-phase { margin-bottom: 16px; }
+  .phase-title { font-size: 14px; font-weight: 700; color: #2b6cb0; padding: 8px 12px; background: #ebf8ff; border-radius: 8px; margin-bottom: 8px; }
+  .check-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: white; border-radius: 10px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); cursor: pointer; transition: background 0.15s; }
+  .check-item.checked { background: #f0fff4; }
+  .check-item.checked .check-text { color: #68d391; text-decoration: line-through; }
+  .check-box { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #cbd5e0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+  .check-item.checked .check-box { background: #48bb78; border-color: #48bb78; }
+  .check-mark { color: white; font-size: 14px; font-weight: 700; display: none; }
+  .check-item.checked .check-mark { display: block; }
+  .check-text { font-size: 14px; flex: 1; }
+  .check-note { font-size: 12px; color: #a0aec0; margin-top: 2px; }
+
+  /* 引き継ぎメモ */
+  .memo-card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .memo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .memo-staff { font-size: 13px; font-weight: 700; color: #2b6cb0; }
+  .memo-date { font-size: 12px; color: #a0aec0; }
+  .memo-text { font-size: 14px; line-height: 1.6; }
+  .memo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .memo-tag { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .tag-残薬 { background: #fed7d7; color: #c53030; }
+  .tag-バイタル { background: #bee3f8; color: #2c5282; }
+  .tag-服薬 { background: #c6f6d5; color: #22543d; }
+  .tag-家族 { background: #fefcbf; color: #744210; }
+  .tag-医師連絡 { background: #e9d8fd; color: #553c9a; }
+
+  .memo-form { background: white; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .memo-form textarea { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 12px; font-size: 14px; min-height: 90px; outline: none; resize: none; font-family: inherit; }
+  .memo-form textarea:focus { border-color: #2b6cb0; }
+  .tag-select { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .tag-toggle { padding: 5px 12px; border-radius: 20px; border: 1.5px solid #cbd5e0; background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #4a5568; }
+  .tag-toggle.selected { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+  .save-memo-btn { width: 100%; padding: 12px; background: #2b6cb0; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+  /* フォーム */
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 13px; font-weight: 700; color: #4a5568; margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; padding: 11px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 15px; outline: none; font-family: inherit; }
+  .form-input:focus { border-color: #2b6cb0; }
+  .form-select { width: 100%; padding: 11px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 15px; background: white; outline: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23718096' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+  .form-select:focus { border-color: #2b6cb0; }
+  .btn-row { display: flex; gap: 10px; margin-top: 8px; }
+  .btn-primary { flex: 1; padding: 13px; background: #2b6cb0; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .btn-danger { flex: 1; padding: 13px; background: #fff; color: #e53e3e; border: 2px solid #e53e3e; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: #a0aec0; }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: flex-end; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 20px 20px 0 0; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px 16px 40px; }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .modal-close { float: right; background: none; border: none; font-size: 24px; cursor: pointer; color: #718096; }
+
+  .staff-select { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .staff-btn { padding: 8px 14px; border-radius: 20px; border: 1.5px solid #cbd5e0; background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #4a5568; }
+  .staff-btn.selected { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+
+  .reset-btn { width: 100%; padding: 10px; background: #fff5f5; color: #e53e3e; border: 1.5px solid #fc8181; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ===== ホーム画面 ===== -->
+<div id="screen-home" class="screen active">
+  <div class="header">
+    <h1>🏥 在宅患者一覧</h1>
+    <button class="header-btn" onclick="showScreen('screen-home')">ホーム</button>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="search-input" placeholder="患者名・施設名で検索..." oninput="renderPatientList()">
+  </div>
+  <div class="filter-tabs">
+    <button class="filter-tab active" data-status="all" onclick="setFilter('all', this)">すべて</button>
+    <button class="filter-tab" data-status="対応中" onclick="setFilter('対応中', this)">対応中</button>
+    <button class="filter-tab" data-status="入院中" onclick="setFilter('入院中', this)">入院中</button>
+    <button class="filter-tab" data-status="対応終了" onclick="setFilter('対応終了', this)">対応終了</button>
+    <button class="filter-tab" data-status="死去" onclick="setFilter('死去', this)">死去</button>
+  </div>
+  <div class="patient-list" id="patient-list"></div>
+  <button class="add-btn" onclick="openAddPatient()">＋</button>
+</div>
+
+<!-- ===== 患者詳細画面 ===== -->
+<div id="screen-detail" class="screen">
+  <div class="header">
+    <button class="header-back" onclick="showScreen('screen-home')">←</button>
+    <h1 id="detail-name">患者詳細</h1>
+    <button class="header-btn" onclick="openEditPatient()">編集</button>
+  </div>
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('info', this)">基本情報</button>
+    <button class="tab-btn" onclick="switchTab('checklist', this)">チェック</button>
+    <button class="tab-btn" onclick="switchTab('memo', this)">引き継ぎ</button>
+    <button class="tab-btn" onclick="switchTab('contact', this)">連絡先</button>
+  </div>
+
+  <!-- 基本情報タブ -->
+  <div id="tab-info" class="tab-content active">
+    <div class="section">
+      <div class="section-title">👤 患者情報</div>
+      <div class="info-row"><span class="info-label">氏名</span><span class="info-value" id="d-name"></span></div>
+      <div class="info-row"><span class="info-label">ふりがな</span><span class="info-value" id="d-kana"></span></div>
+      <div class="info-row"><span class="info-label">生年月日</span><span class="info-value" id="d-birthday"></span></div>
+      <div class="info-row"><span class="info-label">ステータス</span><span class="info-value" id="d-status"></span></div>
+      <div class="info-row"><span class="info-label">対応開始日</span><span class="info-value" id="d-startdate"></span></div>
+      <div class="info-row"><span class="info-label">担当店舗</span><span class="info-value" id="d-store"></span></div>
+    </div>
+    <div class="section">
+      <div class="section-title">📍 訪問先情報</div>
+      <div class="info-row"><span class="info-label">種別</span><span class="info-value" id="d-type"></span></div>
+      <div class="info-row"><span class="info-label">施設名</span><span class="info-value" id="d-facility"></span></div>
+      <div class="info-row"><span class="info-label">部屋番号</span><span class="info-value" id="d-room"></span></div>
+      <div class="info-row"><span class="info-label">住所</span><span class="info-value" id="d-address"></span></div>
+      <div class="info-row"><span class="info-label">駐車場</span><span class="info-value" id="d-parking"></span></div>
+      <div id="d-parking-photo-wrap" style="display:none; padding: 8px 0;"><img id="d-parking-photo" class="parking-photo"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">💊 服薬・訪問情報</div>
+      <div class="info-row"><span class="info-label">薬の渡し方</span><span class="info-value" id="d-handover"></span></div>
+      <div class="info-row"><span class="info-label">薬の管理場所</span><span class="info-value" id="d-storage"></span></div>
+      <div class="info-row"><span class="info-label">服薬説明相手</span><span class="info-value" id="d-explain"></span></div>
+      <div class="info-row"><span class="info-label">コミュニケーション</span><span class="info-value" id="d-comm"></span></div>
+      <div class="info-row"><span class="info-label">採血確認</span><span class="info-value" id="d-blood"></span></div>
+      <div class="info-row"><span class="info-label">特記事項</span><span class="info-value" id="d-notes"></span></div>
+    </div>
+  </div>
+
+  <!-- チェックリストタブ -->
+  <div id="tab-checklist" class="tab-content">
+    <div style="padding: 16px;">
+      <div class="checklist-phase">
+        <div class="phase-title">🔵 訪問前</div>
+        <div id="checklist-before"></div>
+      </div>
+      <div class="checklist-phase">
+        <div class="phase-title">🟢 訪問中</div>
+        <div id="checklist-during"></div>
+      </div>
+      <div class="checklist-phase">
+        <div class="phase-title">🟠 訪問後</div>
+        <div id="checklist-after"></div>
+      </div>
+      <button class="reset-btn" onclick="resetChecklist()">チェックリストをリセット</button>
+    </div>
+  </div>
+
+  <!-- 引き継ぎメモタブ -->
+  <div id="tab-memo" class="tab-content">
+    <div style="padding: 16px;">
+      <div class="memo-form">
+        <div class="section-title">✏️ 引き継ぎメモを追加</div>
+        <div class="staff-select" id="staff-select"></div>
+        <textarea id="memo-input" placeholder="例：残薬が多め。服薬カレンダー確認済み。家族から次回採血結果を確認してほしいと依頼あり。"></textarea>
+        <div class="tag-select" id="tag-select">
+          <button class="tag-toggle" data-tag="残薬" onclick="toggleTag(this)">残薬</button>
+          <button class="tag-toggle" data-tag="バイタル" onclick="toggleTag(this)">バイタル</button>
+          <button class="tag-toggle" data-tag="服薬" onclick="toggleTag(this)">服薬</button>
+          <button class="tag-toggle" data-tag="家族" onclick="toggleTag(this)">家族</button>
+          <button class="tag-toggle" data-tag="医師連絡" onclick="toggleTag(this)">医師連絡</button>
+        </div>
+        <button class="save-memo-btn" onclick="saveMemo()">メモを保存</button>
+      </div>
+      <div id="memo-list"></div>
+    </div>
+  </div>
+
+  <!-- 連絡先タブ -->
+  <div id="tab-contact" class="tab-content">
+    <div style="padding: 16px;" id="contact-list"></div>
+  </div>
+</div>
+
+<!-- ===== 患者登録・編集モーダル ===== -->
+<div class="modal-overlay" id="modal-patient">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-patient')">✕</button>
+    <div class="modal-title" id="modal-title">患者を登録</div>
+
+    <div class="form-group">
+      <label class="form-label">氏名（姓）</label>
+      <input type="text" class="form-input" id="f-lastname" placeholder="渡部">
+    </div>
+    <div class="form-group">
+      <label class="form-label">氏名（名）</label>
+      <input type="text" class="form-input" id="f-firstname" placeholder="裕之">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ふりがな</label>
+      <input type="text" class="form-input" id="f-kana" placeholder="わたなべ ひろゆき">
+    </div>
+    <div class="form-group">
+      <label class="form-label">生年月日</label>
+      <input type="date" class="form-input" id="f-birthday">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ステータス</label>
+      <select class="form-select" id="f-status">
+        <option>対応中</option>
+        <option>入院中</option>
+        <option>対応終了</option>
+        <option>死去</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">対応開始日</label>
+      <input type="date" class="form-input" id="f-startdate">
+    </div>
+    <div class="form-group">
+      <label class="form-label">担当店舗</label>
+      <select class="form-select" id="f-store">
+        <option value="">選択してください</option>
+        <optgroup label="城西調剤薬局">
+          <option>城西調剤薬局 本店</option>
+          <option>城西調剤薬局 第二</option>
+          <option>城西調剤薬局 南斎院店</option>
+          <option>城西調剤薬局 伊予店</option>
+          <option>城西調剤薬局 道後店</option>
+          <option>城西調剤薬局 うさぎ</option>
+          <option>城西調剤薬局 北久米</option>
+        </optgroup>
+        <optgroup label="ひろ調剤薬局">
+          <option>ひろ調剤薬局 北斎院店</option>
+          <option>ひろ調剤薬局 北土居店</option>
+          <option>ひろ調剤薬局 砥部店</option>
+          <option>ひろ調剤薬局 田窪駅前店</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">訪問先種別</label>
+      <select class="form-select" id="f-type">
+        <option>個人宅</option>
+        <option>施設</option>
+        <option>グループホーム</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">施設名（施設・GHの場合）</label>
+      <input type="text" class="form-input" id="f-facility" placeholder="グループホームさくら">
+    </div>
+    <div class="form-group">
+      <label class="form-label">部屋番号</label>
+      <input type="text" class="form-input" id="f-room" placeholder="101号室">
+    </div>
+    <div class="form-group">
+      <label class="form-label">住所</label>
+      <input type="text" class="form-input" id="f-address" placeholder="松山市○○町1-2-3">
+    </div>
+    <div class="form-group">
+      <label class="form-label">駐車場情報</label>
+      <input type="text" class="form-input" id="f-parking" placeholder="建物前の空きスペースに駐車可">
+      <label class="photo-upload-btn" for="f-parking-photo">📷 駐車場の写真を追加</label>
+      <input type="file" id="f-parking-photo" accept="image/*" style="display:none" onchange="previewParkingPhoto(this)">
+      <img id="f-parking-photo-preview" class="parking-photo" style="display:none">
+    </div>
+    <div class="form-group">
+      <label class="form-label">薬の渡し方</label>
+      <input type="text" class="form-input" id="f-handover" placeholder="例：玄関先で手渡し、室内で手渡し、スタッフへ渡す など">
+    </div>
+    <div class="form-group">
+      <label class="form-label">薬の管理場所</label>
+      <input type="text" class="form-input" id="f-storage" placeholder="リビングの棚、上から2段目">
+    </div>
+    <div class="form-group">
+      <label class="form-label">服薬説明の相手</label>
+      <select class="form-select" id="f-explain">
+        <option>患者本人</option>
+        <option>家族（キーパーソン）</option>
+        <option>施設スタッフ</option>
+        <option>本人＋家族</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">コミュニケーション状況</label>
+      <select class="form-select" id="f-comm">
+        <option>良好（会話可能）</option>
+        <option>やや困難（簡単な会話のみ）</option>
+        <option>困難（ジェスチャー・うなずきのみ）</option>
+        <option>意思疎通不可</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">採血確認</label>
+      <select class="form-select" id="f-blood">
+        <option>不要</option>
+        <option>あり（定期確認）</option>
+        <option>あり（次回要確認）</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">特記事項・注意事項</label>
+      <textarea class="form-input" id="f-notes" rows="3" placeholder="アレルギー、認知症の程度、家族の要望など"></textarea>
+    </div>
+
+    <div style="font-weight:700; margin: 16px 0 10px; font-size:15px;">📞 連絡先</div>
+    <div class="form-group">
+      <label class="form-label">担当医 氏名</label>
+      <input type="text" class="form-input" id="f-doc-name" placeholder="山田 太郎 先生">
+    </div>
+    <div class="form-group">
+      <label class="form-label">担当医 電話番号</label>
+      <input type="tel" class="form-input" id="f-doc-tel" placeholder="089-000-0000">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ケアマネ 氏名</label>
+      <input type="text" class="form-input" id="f-care-name" placeholder="鈴木 花子">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ケアマネ 電話番号</label>
+      <input type="tel" class="form-input" id="f-care-tel" placeholder="089-000-0000">
+    </div>
+    <div class="form-group">
+      <label class="form-label">家族（キーパーソン）氏名</label>
+      <input type="text" class="form-input" id="f-family-name" placeholder="渡部 一郎（長男）">
+    </div>
+    <div class="form-group">
+      <label class="form-label">家族 電話番号</label>
+      <input type="tel" class="form-input" id="f-family-tel" placeholder="090-0000-0000">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" onclick="savePatient()">保存する</button>
+      <button class="btn-danger" id="delete-btn" onclick="deletePatient()" style="display:none">削除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== データ管理 =====
+let patients = JSON.parse(localStorage.getItem('patients') || '[]');
+let currentPatientId = null;
+let currentFilter = 'all';
+let editingId = null;
+
+const STAFF_LIST = ['田中', '佐藤', '山本', '鈴木', '伊藤', '渡部（管理者）'];
+
+const CHECKLIST = {
+  before: [
+    { id: 'b1', text: 'アポイント確認', note: '前日または当日に電話確認' },
+    { id: 'b2', text: '処方箋内容確認', note: '前回からの変化をチェック' },
+    { id: 'b3', text: '患者情報を確認', note: '特記事項・注意事項を読む' },
+    { id: 'b4', text: '駐車場・住所確認', note: 'アプリの訪問先情報を確認' },
+    { id: 'b5', text: '前回の引き継ぎメモ確認', note: '前回担当者のメモを読む' },
+  ],
+  during: [
+    { id: 'd1', text: 'インターホン・受付での挨拶', note: '薬局名・氏名を名乗る' },
+    { id: 'd2', text: '残薬確認', note: '余りが多い場合はメモに記録' },
+    { id: 'd3', text: '服薬説明', note: '患者情報の「説明相手」を確認' },
+    { id: 'd4', text: '薬をセット・手渡し', note: '薬の管理場所を確認してセット' },
+    { id: 'd5', text: 'バイタル確認（必要時）', note: '血圧・体温など変化があればメモ' },
+    { id: 'd6', text: '採血結果確認（必要時）', note: '患者情報の採血欄を確認' },
+    { id: 'd7', text: '患者・家族との会話・状態確認', note: '普段と違う様子がないか確認' },
+    { id: 'd8', text: 'お薬手帳に記録', note: '調剤済みシールを貼付' },
+  ],
+  after: [
+    { id: 'a1', text: '引き継ぎメモを入力', note: '次の担当者へ気づきを共有' },
+    { id: 'a2', text: '報告書の作成', note: '算定が必要な場合は記録' },
+    { id: 'a3', text: '医師・ケアマネへの連絡（必要時）', note: '変化があれば速やかに連絡' },
+    { id: 'a4', text: 'レセコン入力', note: '算定記録をシステムに反映' },
+  ]
+};
+
+// ===== 画面切替 =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// ===== 患者一覧 =====
+function setFilter(status, btn) {
+  currentFilter = status;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPatientList();
+}
+
+function renderPatientList() {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  let list = patients.filter(p => {
+    const matchFilter = currentFilter === 'all' || p.status === currentFilter;
+    const matchSearch = !query || (p.lastname + p.firstname + p.kana + p.facility).toLowerCase().includes(query);
+    return matchFilter && matchSearch;
+  });
+
+  const container = document.getElementById('patient-list');
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🏥</div><p>患者が登録されていません<br>＋ボタンから追加してください</p></div>';
+    return;
+  }
+
+  const icons = ['👤', '👵', '👴', '🧓', '👩', '🧑'];
+  container.innerHTML = list.map((p, i) => `
+    <div class="patient-card" onclick="openPatient('${p.id}')">
+      <div class="patient-avatar" style="background:${p.color || '#ebf8ff'}">${icons[i % icons.length]}</div>
+      <div class="patient-info">
+        <div class="patient-name">${p.lastname} ${p.firstname}</div>
+        <div class="patient-sub">${p.type || ''} ${p.facility ? '/ ' + p.facility : ''} ${p.room ? p.room : ''}</div>
+        <div class="patient-sub">${p.address || ''}</div>
+      </div>
+      <span class="status-badge status-${p.status}">${p.status}</span>
+    </div>
+  `).join('');
+}
+
+// ===== 患者詳細 =====
+function openPatient(id) {
+  currentPatientId = id;
+  const p = patients.find(x => x.id === id);
+  if (!p) return;
+
+  document.getElementById('detail-name').textContent = p.lastname + ' ' + p.firstname;
+  document.getElementById('d-name').textContent = p.lastname + ' ' + p.firstname;
+  document.getElementById('d-kana').textContent = p.kana || '―';
+  document.getElementById('d-birthday').textContent = p.birthday || '―';
+  document.getElementById('d-status').textContent = p.status || '―';
+  document.getElementById('d-startdate').textContent = p.startdate || '―';
+  document.getElementById('d-store').textContent = p.store || '―';
+  document.getElementById('d-type').textContent = p.type || '―';
+  document.getElementById('d-facility').textContent = p.facility || '―';
+  document.getElementById('d-room').textContent = p.room || '―';
+  document.getElementById('d-address').textContent = p.address || '―';
+  document.getElementById('d-parking').textContent = p.parking || '―';
+  const photoWrap = document.getElementById('d-parking-photo-wrap');
+  const photoImg = document.getElementById('d-parking-photo');
+  if (p.parkingPhoto) {
+    photoImg.src = p.parkingPhoto;
+    photoWrap.style.display = 'block';
+  } else {
+    photoWrap.style.display = 'none';
+  }
+  document.getElementById('d-handover').textContent = p.handover || '―';
+  document.getElementById('d-storage').textContent = p.storage || '―';
+  document.getElementById('d-explain').textContent = p.explain || '―';
+  document.getElementById('d-comm').textContent = p.comm || '―';
+  document.getElementById('d-blood').textContent = p.blood || '―';
+  document.getElementById('d-notes').textContent = p.notes || '―';
+
+  renderChecklist();
+  renderMemoList();
+  renderContacts();
+  renderStaffSelect();
+
+  // 最初のタブに戻す
+  document.querySelectorAll('.tab-btn')[0].click();
+  showScreen('screen-detail');
+}
+
+// ===== チェックリスト =====
+function renderChecklist() {
+  const p = patients.find(x => x.id === currentPatientId);
+  const checked = p.checklist || {};
+
+  ['before', 'during', 'after'].forEach(phase => {
+    const phaseId = { before: 'checklist-before', during: 'checklist-during', after: 'checklist-after' }[phase];
+    document.getElementById(phaseId).innerHTML = CHECKLIST[phase].map(item => `
+      <div class="check-item ${checked[item.id] ? 'checked' : ''}" onclick="toggleCheck('${item.id}')">
+        <div class="check-box"><span class="check-mark">✓</span></div>
+        <div>
+          <div class="check-text">${item.text}</div>
+          <div class="check-note">${item.note}</div>
+        </div>
+      </div>
+    `).join('');
+  });
+}
+
+function toggleCheck(itemId) {
+  const p = patients.find(x => x.id === currentPatientId);
+  if (!p.checklist) p.checklist = {};
+  p.checklist[itemId] = !p.checklist[itemId];
+  saveData();
+  renderChecklist();
+}
+
+function resetChecklist() {
+  if (!confirm('チェックリストをリセットしますか？')) return;
+  const p = patients.find(x => x.id === currentPatientId);
+  p.checklist = {};
+  saveData();
+  renderChecklist();
+}
+
+// ===== 引き継ぎメモ =====
+let selectedTags = [];
+let selectedStaff = '';
+
+function renderStaffSelect() {
+  document.getElementById('staff-select').innerHTML = STAFF_LIST.map(s => `
+    <button class="staff-btn ${selectedStaff === s ? 'selected' : ''}" onclick="selectStaff('${s}', this)">${s}</button>
+  `).join('');
+}
+
+function selectStaff(name, btn) {
+  selectedStaff = name;
+  document.querySelectorAll('.staff-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function toggleTag(btn) {
+  const tag = btn.dataset.tag;
+  btn.classList.toggle('selected');
+  if (selectedTags.includes(tag)) {
+    selectedTags = selectedTags.filter(t => t !== tag);
+  } else {
+    selectedTags.push(tag);
+  }
+}
+
+function saveMemo() {
+  const text = document.getElementById('memo-input').value.trim();
+  if (!text) { alert('メモを入力してください'); return; }
+  if (!selectedStaff) { alert('担当者を選択してください'); return; }
+
+  const p = patients.find(x => x.id === currentPatientId);
+  if (!p.memos) p.memos = [];
+  p.memos.unshift({
+    id: Date.now().toString(),
+    staff: selectedStaff,
+    text,
+    tags: [...selectedTags],
+    date: new Date().toLocaleDateString('ja-JP')
+  });
+  saveData();
+
+  document.getElementById('memo-input').value = '';
+  selectedTags = [];
+  document.querySelectorAll('.tag-toggle').forEach(b => b.classList.remove('selected'));
+  renderMemoList();
+}
+
+function renderMemoList() {
+  const p = patients.find(x => x.id === currentPatientId);
+  const memos = p.memos || [];
+  const container = document.getElementById('memo-list');
+
+  if (memos.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📝</div><p>引き継ぎメモがありません</p></div>';
+    return;
+  }
+
+  container.innerHTML = memos.map(m => `
+    <div class="memo-card">
+      <div class="memo-header">
+        <span class="memo-staff">👤 ${m.staff}</span>
+        <span class="memo-date">${m.date}</span>
+      </div>
+      <div class="memo-text">${m.text}</div>
+      ${m.tags && m.tags.length ? `<div class="memo-tags">${m.tags.map(t => `<span class="memo-tag tag-${t}">${t}</span>`).join('')}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ===== 連絡先 =====
+function renderContacts() {
+  const p = patients.find(x => x.id === currentPatientId);
+  const contacts = [
+    { role: '担当医', name: p.docName, tel: p.docTel },
+    { role: 'ケアマネジャー', name: p.careName, tel: p.careTel },
+    { role: '家族（キーパーソン）', name: p.familyName, tel: p.familyTel },
+  ].filter(c => c.name || c.tel);
+
+  const container = document.getElementById('contact-list');
+  if (contacts.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📞</div><p>連絡先が登録されていません<br>編集から追加してください</p></div>';
+    return;
+  }
+
+  container.innerHTML = contacts.map(c => `
+    <div class="contact-card">
+      <div class="contact-role">${c.role}</div>
+      <div class="contact-name">${c.name || '―'}</div>
+      ${c.tel ? `<br><a class="call-btn" href="tel:${c.tel}">📞 ${c.tel} に電話</a>` : ''}
+    </div>
+  `).join('');
+}
+
+// ===== 患者登録・編集 =====
+function openAddPatient() {
+  editingId = null;
+  clearForm();
+  document.getElementById('modal-title').textContent = '患者を登録';
+  document.getElementById('delete-btn').style.display = 'none';
+  document.getElementById('f-startdate').value = new Date().toISOString().split('T')[0];
+  openModal('modal-patient');
+}
+
+function openEditPatient() {
+  const p = patients.find(x => x.id === currentPatientId);
+  if (!p) return;
+  editingId = p.id;
+  document.getElementById('modal-title').textContent = '患者情報を編集';
+  document.getElementById('delete-btn').style.display = 'block';
+
+  document.getElementById('f-lastname').value = p.lastname || '';
+  document.getElementById('f-firstname').value = p.firstname || '';
+  document.getElementById('f-kana').value = p.kana || '';
+  document.getElementById('f-birthday').value = p.birthday || '';
+  document.getElementById('f-status').value = p.status || '対応中';
+  document.getElementById('f-startdate').value = p.startdate || '';
+  document.getElementById('f-store').value = p.store || '';
+  document.getElementById('f-type').value = p.type || '個人宅';
+  document.getElementById('f-facility').value = p.facility || '';
+  document.getElementById('f-room').value = p.room || '';
+  document.getElementById('f-address').value = p.address || '';
+  document.getElementById('f-parking').value = p.parking || '';
+  const preview = document.getElementById('f-parking-photo-preview');
+  if (p.parkingPhoto) { preview.src = p.parkingPhoto; preview.style.display = 'block'; }
+  else { preview.src = ''; preview.style.display = 'none'; }
+  document.getElementById('f-handover').value = p.handover || '玄関先で手渡し';
+  document.getElementById('f-storage').value = p.storage || '';
+  document.getElementById('f-explain').value = p.explain || '患者本人';
+  document.getElementById('f-comm').value = p.comm || '良好（会話可能）';
+  document.getElementById('f-blood').value = p.blood || '不要';
+  document.getElementById('f-notes').value = p.notes || '';
+  document.getElementById('f-doc-name').value = p.docName || '';
+  document.getElementById('f-doc-tel').value = p.docTel || '';
+  document.getElementById('f-care-name').value = p.careName || '';
+  document.getElementById('f-care-tel').value = p.careTel || '';
+  document.getElementById('f-family-name').value = p.familyName || '';
+  document.getElementById('f-family-tel').value = p.familyTel || '';
+
+  openModal('modal-patient');
+}
+
+function savePatient() {
+  const lastname = document.getElementById('f-lastname').value.trim();
+  const firstname = document.getElementById('f-firstname').value.trim();
+  if (!lastname) { alert('姓を入力してください'); return; }
+
+  const colors = ['#ebf8ff', '#f0fff4', '#fffaf0', '#fff5f5', '#faf5ff', '#fffff0'];
+
+  const parkingPhotoPreview = document.getElementById('f-parking-photo-preview');
+  const parkingPhoto = parkingPhotoPreview.style.display !== 'none' ? parkingPhotoPreview.src : null;
+
+  const data = {
+    lastname, firstname,
+    kana: document.getElementById('f-kana').value,
+    birthday: document.getElementById('f-birthday').value,
+    status: document.getElementById('f-status').value,
+    startdate: document.getElementById('f-startdate').value,
+    store: document.getElementById('f-store').value,
+    type: document.getElementById('f-type').value,
+    facility: document.getElementById('f-facility').value,
+    room: document.getElementById('f-room').value,
+    address: document.getElementById('f-address').value,
+    parking: document.getElementById('f-parking').value,
+    parkingPhoto: parkingPhoto || (editingId ? (patients.find(x=>x.id===editingId)||{}).parkingPhoto : null),
+    handover: document.getElementById('f-handover').value,
+    storage: document.getElementById('f-storage').value,
+    explain: document.getElementById('f-explain').value,
+    comm: document.getElementById('f-comm').value,
+    blood: document.getElementById('f-blood').value,
+    notes: document.getElementById('f-notes').value,
+    docName: document.getElementById('f-doc-name').value,
+    docTel: document.getElementById('f-doc-tel').value,
+    careName: document.getElementById('f-care-name').value,
+    careTel: document.getElementById('f-care-tel').value,
+    familyName: document.getElementById('f-family-name').value,
+    familyTel: document.getElementById('f-family-tel').value,
+  };
+
+  if (editingId) {
+    const idx = patients.findIndex(x => x.id === editingId);
+    patients[idx] = { ...patients[idx], ...data };
+    saveData();
+    closeModal('modal-patient');
+    openPatient(editingId);
+  } else {
+    data.id = Date.now().toString();
+    data.color = colors[patients.length % colors.length];
+    data.checklist = {};
+    data.memos = [];
+    patients.push(data);
+    saveData();
+    closeModal('modal-patient');
+    renderPatientList();
+  }
+}
+
+function deletePatient() {
+  if (!confirm('この患者を削除しますか？この操作は元に戻せません。')) return;
+  patients = patients.filter(x => x.id !== editingId);
+  saveData();
+  closeModal('modal-patient');
+  showScreen('screen-home');
+  renderPatientList();
+}
+
+function clearForm() {
+  ['f-lastname','f-firstname','f-kana','f-birthday','f-startdate','f-store','f-facility','f-room','f-address','f-parking','f-storage','f-notes','f-doc-name','f-doc-tel','f-care-name','f-care-tel','f-family-name','f-family-tel'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+// ===== モーダル =====
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ===== 駐車場写真 =====
+function previewParkingPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const preview = document.getElementById('f-parking-photo-preview');
+    preview.src = e.target.result;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+// ===== データ保存 =====
+function saveData() {
+  localStorage.setItem('patients', JSON.stringify(patients));
+}
+
+// ===== 初期化 =====
+renderPatientList();
+renderStaffSelect();
+</script>
+</body>
+</html>
