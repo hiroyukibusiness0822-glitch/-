@@ -4,6 +4,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>在宅医療管理 - 城西調剤薬局</title>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, doc, setDoc, getDocs, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDG6xKH4bbFFTTLpIYu67-rzg3RUpxQb1Q",
+    authDomain: "zaitaku-app-35407.firebaseapp.com",
+    projectId: "zaitaku-app-35407",
+    storageBucket: "zaitaku-app-35407.firebasestorage.app",
+    messagingSenderId: "937902501678",
+    appId: "1:937902501678:web:64dec1905c131af30614bf",
+    measurementId: "G-9LKFDF277K"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  window._db = db;
+  window._fsCollection = collection;
+  window._fsDoc = doc;
+  window._fsSetDoc = setDoc;
+  window._fsGetDocs = getDocs;
+  window._fsDeleteDoc = deleteDoc;
+  window._fsOnSnapshot = onSnapshot;
+
+  // Firestore からリアルタイム同期
+  onSnapshot(collection(db, "patients"), (snapshot) => {
+    patients = [];
+    snapshot.forEach((d) => patients.push(d.data()));
+    renderPatientList();
+  });
+</script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #f0f4f8; color: #1a202c; }
@@ -758,8 +789,10 @@ function savePatient() {
 
 function deletePatient() {
   if (!confirm('この患者を削除しますか？この操作は元に戻せません。')) return;
-  patients = patients.filter(x => x.id !== editingId);
-  saveData();
+  const id = editingId;
+  patients = patients.filter(x => x.id !== id);
+  localStorage.setItem('patients', JSON.stringify(patients));
+  deleteFromFirestore(id);
   closeModal('modal-patient');
   showScreen('screen-home');
   renderPatientList();
@@ -791,6 +824,19 @@ function previewParkingPhoto(input) {
 // ===== データ保存 =====
 function saveData() {
   localStorage.setItem('patients', JSON.stringify(patients));
+  // Firestore に保存
+  if (window._db) {
+    patients.forEach(p => {
+      const ref = window._fsDoc(window._db, "patients", p.id);
+      window._fsSetDoc(ref, p);
+    });
+  }
+}
+
+async function deleteFromFirestore(id) {
+  if (window._db) {
+    await window._fsDeleteDoc(window._fsDoc(window._db, "patients", id));
+  }
 }
 
 // ===== 初期化 =====
