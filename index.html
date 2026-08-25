@@ -30,9 +30,13 @@
 
   // Firestore からリアルタイム同期
   onSnapshot(collection(db, "patients"), (snapshot) => {
-    patients = [];
-    snapshot.forEach((d) => patients.push(d.data()));
-    renderPatientList();
+    const fetched = [];
+    snapshot.forEach((d) => fetched.push(d.data()));
+    if (fetched.length > 0 || snapshot.metadata.hasPendingWrites === false) {
+      patients = fetched;
+      localStorage.setItem('patients', JSON.stringify(patients));
+      if (typeof renderPatientList === 'function') renderPatientList();
+    }
   });
 </script>
 <style>
